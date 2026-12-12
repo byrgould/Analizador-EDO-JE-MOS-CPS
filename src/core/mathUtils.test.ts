@@ -1,39 +1,38 @@
-import { test, describe } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'vitest';
 import { mod, gcd, sortNumbers, uniqueSorted, arraysEqual } from './mathUtils.ts';
 
 describe('mathUtils', () => {
-    test('mod computes positive modulo correctly', () => {
-        assert.equal(mod(13, 12), 1);
-        assert.equal(mod(-1, 12), 11);
-        assert.equal(mod(-13, 12), 11);
-        assert.equal(mod(0, 12), 0);
+    it('mod computes positive modulo correctly', () => {
+        expect(mod(13, 12)).toBe(1);
+        expect(mod(-1, 12)).toBe(11);
+        expect(mod(-13, 12)).toBe(11);
+        expect(mod(0, 12)).toBe(0);
     });
 
-    test('mod guards against division by zero', () => {
-        assert.equal(mod(5, 0), 0);
+    it('mod guards against division by zero', () => {
+        expect(mod(5, 0)).toBe(0);
     });
 
-    test('gcd computes greatest common divisor correctly', () => {
-        assert.equal(gcd(12, 18), 6);
-        assert.equal(gcd(-12, 18), 6);
-        assert.equal(gcd(0, 5), 5);
-        assert.equal(gcd(5, 0), 5);
-        assert.equal(gcd(0, 0), 0);
-        assert.equal(gcd(17, 19), 1);
+    it('gcd computes greatest common divisor correctly', () => {
+        expect(gcd(12, 18)).toBe(6);
+        expect(gcd(-12, 18)).toBe(6);
+        expect(gcd(0, 5)).toBe(5);
+        expect(gcd(5, 0)).toBe(5);
+        expect(gcd(0, 0)).toBe(0);
+        expect(gcd(17, 19)).toBe(1);
     });
 
-    test('sortNumbers sorts numerically rather than lexicographically', () => {
-        assert.deepEqual(sortNumbers([10, 2, 1, 20]), [1, 2, 10, 20]);
+    it('sortNumbers sorts numerically rather than lexicographically', () => {
+        expect(sortNumbers([10, 2, 1, 20])).toEqual([1, 2, 10, 20]);
     });
 
-    test('uniqueSorted removes duplicates and sorts', () => {
-        assert.deepEqual(uniqueSorted([5, 1, 5, 3, 1, 9]), [1, 3, 5, 9]);
+    it('uniqueSorted removes duplicates and sorts', () => {
+        expect(uniqueSorted([5, 1, 5, 3, 1, 9])).toEqual([1, 3, 5, 9]);
     });
 
-    test('arraysEqual compares correctly', () => {
-        assert.equal(arraysEqual([1, 2, 3], [1, 2, 3]), true);
-        assert.equal(arraysEqual([1, 2], [1, 2, 3]), false);
-        assert.equal(arraysEqual([1, 2, 4], [1, 2, 3]), false);
+    it('arraysEqual compares correctly', () => {
+        expect(arraysEqual([1, 2, 3], [1, 2, 3])).toBe(true);
+        expect(arraysEqual([1, 2], [1, 2, 3])).toBe(false);
+        expect(arraysEqual([1, 2, 4], [1, 2, 3])).toBe(false);
     });
 });

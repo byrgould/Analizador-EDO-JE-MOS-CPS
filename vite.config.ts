@@ -5,12 +5,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        mos: resolve(__dirname, 'mos.html'),
-        submos: resolve(__dirname, 'submos.html'),
-        dalessandro: resolve(__dirname, 'dalessandro.html'),
-        partch: resolve(__dirname, 'partch.html'),
-        pythagorean: resolve(__dirname, 'pythagorean.html')
+        main: resolve(import.meta.dirname, 'index.html'),
+        mos: resolve(import.meta.dirname, 'mos.html'),
+        submos: resolve(import.meta.dirname, 'submos.html'),
+        dalessandro: resolve(import.meta.dirname, 'dalessandro.html'),
+        partch: resolve(import.meta.dirname, 'partch.html'),
+        pythagorean: resolve(import.meta.dirname, 'pythagorean.html')
       }
     }
   }
