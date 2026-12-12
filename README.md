@@ -33,3 +33,28 @@ Asegúrate de tener instalado **Node.js** en tu computadora. Puedes descargarlo 
 ---
 
 *Nota: Esta aplicación web está optimizada actualmente para el uso en escritorio (computadoras portátiles y de escritorio). Más adelante se incluirán optimizaciones para tablets (iPad / Android).*
+
+---
+
+## Integración en vivo con `midiControl` (D'Alessandro CPS)
+
+El módulo `dalessandro.html` (**D'Alessandro CPS > CPS Subsets**) se conecta opcionalmente al WebSocket de [`midiControl`](https://github.com/Totopo27/midiOSCControl) para reflejar en vivo presets e iluminación recibidos desde Max/Ableton/hardware:
+
+- **Estrategia B (`program_change`):** `CC 0` (Bancos `0..49`) + `Program Change` (`0..N-1`) sincronizan estructura, tipo, conjunto (`#1..#N`), grados reales (`0..41`) y el lattice SVG activo en los **757 presets**.
+- **Estrategia C (Canal de control):** notas en **Canal 16** (`0..41`) y `CC 123` (`All Notes Off`) iluminan o apagan grados directamente en tarjetas y lattice sin perder la vista actual.
+- **Indicador y modo offline:** `#midi-ws-status` muestra `MIDI Bridge: Offline` cuando `midiControl` no está activo y reintenta automáticamente sin afectar el uso estático.
+
+### Parámetros opcionales por URL (sin valores fijos obligatorios)
+
+Por defecto usa el mismo host de la página, puerto WS `8081`, canal de control `16` y reconexión cada `5000 ms`. Se puede personalizar cualquier parámetro en la query string:
+
+```text
+/dalessandro.html?wsHost=127.0.0.1&wsPort=8081&controlChannel=16&wsReconnectMs=5000&wsToken=mi-token
+```
+
+### Verificación y build
+
+```bash
+./node_modules/.bin/vitest run tests/
+npm run build
+```

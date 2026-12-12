@@ -8,6 +8,14 @@ import { getEikosanyLattice } from './core/eikosany-lattice';
 import { getPentadekany2_6Lattice, getPentadekany4_6Lattice } from './core/pentadekany-lattice';
 import { getHexany1_6Lattice, getHexany5_6Lattice } from './core/hexany-lattice';
 import { getMonany0_6Lattice, getMonany6_6Lattice } from './core/monany-lattice';
+import { formatCpsSetLabel } from './core/cps-labels';
+import {
+    MAX_DALESSANDRO_DEGREE,
+    createDalessandroLiveController,
+    resolveMidiBridgeConfig,
+    type DalessandroMidiPreset,
+    type MidiControlEvent,
+} from './core/dalessandro-midi-map';
 
 // DOM Elements
 const degreesGrid = document.getElementById('degreesGrid') as HTMLDivElement;
@@ -49,6 +57,7 @@ const mona66Nodes = document.getElementById('mona-6-6-nodes') as unknown as SVGG
 const manualHighlightInput = document.getElementById('manualHighlightInput') as HTMLInputElement;
 const btnManualHighlight = document.getElementById('btnManualHighlight') as HTMLButtonElement;
 const btnManualClear = document.getElementById('btnManualClear') as HTMLButtonElement;
+const midiWsStatus = document.getElementById('midi-ws-status') as HTMLDivElement | null;
 
 // Estado
 let referenceDegree = 0;
@@ -132,7 +141,7 @@ function init() {
             
             const set = inputVal.split(',')
                                 .map(s => parseInt(s.trim(), 10))
-                                .filter(n => !isNaN(n) && n >= 0 && n <= 41);
+                                .filter(n => !isNaN(n) && n >= 0 && n <= MAX_DALESSANDRO_DEGREE);
                                 
             activeManualHighlightSet = set;
             updateHighlights();
@@ -310,7 +319,7 @@ function init() {
                     }
                     const option = document.createElement('option');
                     option.value = idx.toString();
-                    option.textContent = set.name;
+                    option.textContent = formatCpsSetLabel(structure, idx, set.name);
                     option.dataset.degrees = JSON.stringify(set.degrees);
                     
                     if (optGroup) {
@@ -349,6 +358,124 @@ function init() {
             updateHighlights();
         });
     }
+
+    connectMidiControlBridge();
+}
+
+function setMidiWsStatus(text: string, color: string) {
+    if (!midiWsStatus) return;
+    midiWsStatus.textContent = text;
+    midiWsStatus.style.color = color;
+}
+
+function applyMidiControlPreset(preset: DalessandroMidiPreset) {
+    if (cpsStructureSelect && cpsTypeSelect && cpsSetSelect) {
+        cpsStructureSelect.value = preset.structure;
+        cpsStructureSelect.dispatchEvent(new Event('change'));
+
+        cpsTypeSelect.value = preset.type;
+        cpsTypeSelect.dispatchEvent(new Event('change'));
+
+        cpsSetSelect.value = preset.index.toString();
+        cpsSetSelect.dispatchEvent(new Event('change'));
+    }
+
+    activeManualHighlightSet = [...preset.degrees];
+    if (manualHighlightInput) {
+        manualHighlightInput.value = preset.degrees.join(', ');
+    }
+    updateHighlights();
+}
+
+function applyMidiLiveDegrees(degrees: number[]) {
+    activeManualHighlightSet = [...degrees];
+    if (manualHighlightInput) {
+        manualHighlightInput.value = degrees.join(', ');
+    }
+    updateHighlights();
+}
+
+function connectMidiControlBridge() {
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
+
+    const bridgeConfig = resolveMidiBridgeConfig({
+        search: window.location.search,
+        hostname: window.location.hostname,
+        protocol: window.location.protocol,
+    });
+    const endpointLabel = `ws:${bridgeConfig.wsPort}`;
+    const liveController = createDalessandroLiveController({
+        controlChannel: bridgeConfig.controlChannel,
+        maxDegree: MAX_DALESSANDRO_DEGREE,
+    });
+
+    setMidiWsStatus(`MIDI Bridge: Offline (${endpointLabel})`, '#94a3b8');
+
+    let reconnectTimer: number | null = null;
+    let activeSocket: WebSocket | null = null;
+
+    const scheduleReconnect = () => {
+        if (reconnectTimer !== null) return;
+        reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            openSocket();
+        }, bridgeConfig.reconnectMs);
+    };
+
+    const openSocket = () => {
+        if (activeSocket && (activeSocket.readyState === WebSocket.OPEN || activeSocket.readyState === WebSocket.CONNECTING)) {
+            return;
+        }
+        try {
+            const ws = new WebSocket(bridgeConfig.wsUrl);
+            activeSocket = ws;
+
+            ws.addEventListener('open', () => {
+                setMidiWsStatus(`MIDI Bridge: En vivo (${endpointLabel})`, '#10b981');
+            });
+
+            ws.addEventListener('message', (event) => {
+                try {
+                    const msg = JSON.parse(String(event.data));
+                    if (!msg || msg.type !== 'midi_control' || !msg.data) return;
+
+                    const result = liveController.handleMidiControl(msg.data as MidiControlEvent);
+                    if (result.action === 'preset' && result.preset) {
+                        applyMidiControlPreset(result.preset);
+                        setMidiWsStatus(
+                            `MIDI Bridge: En vivo · ${result.preset.structure} #${result.preset.index + 1}`,
+                            '#10b981'
+                        );
+                    } else if (result.action === 'live_update' || result.action === 'clear') {
+                        applyMidiLiveDegrees(result.degrees);
+                        setMidiWsStatus(
+                            result.degrees.length > 0
+                                ? `MIDI Bridge: En vivo · Ch ${bridgeConfig.controlChannel} (${result.degrees.length})`
+                                : `MIDI Bridge: En vivo (${endpointLabel})`,
+                            '#10b981'
+                        );
+                    }
+                } catch {
+                    // Ignore malformed or unrelated WS payloads
+                }
+            });
+
+            ws.addEventListener('close', () => {
+                if (activeSocket === ws) activeSocket = null;
+                setMidiWsStatus(`MIDI Bridge: Offline (${endpointLabel})`, '#94a3b8');
+                scheduleReconnect();
+            });
+
+            ws.addEventListener('error', () => {
+                ws.close();
+            });
+        } catch {
+            setMidiWsStatus(`MIDI Bridge: Offline (${endpointLabel})`, '#94a3b8');
+            scheduleReconnect();
+        }
+    };
+
+    openSocket();
 }
 
 // Utilidades de matemáticas para el límite primo
